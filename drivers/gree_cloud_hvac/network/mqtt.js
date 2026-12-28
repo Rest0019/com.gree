@@ -290,12 +290,11 @@ class CloudMqttClient {
 
         // The reply is correlated by `cid`, so it has to be unique per request.
         const cid = String(randomInt(1000000000, 9999999999));
-        this._sequence += 1;
 
         const encrypted = device.cipher.encrypt(pack);
         const envelope = {
             cid,
-            i: this._sequence,
+            i: 0,
             pack: encrypted.pack,
             t: 'pack',
             tcid: device.childMac,
@@ -388,10 +387,12 @@ class CloudMqttClient {
             return;
         }
 
-        const pending = envelope.cid !== undefined ? this._pending.get(String(envelope.cid)) : undefined;
+        
+       const requestId = [envelope.tcid, envelope.cid].map(String).find((id) => this._pending.has(id));
+        const pending = this._pending.get(requestId);
         if (pending) {
             clearTimeout(pending.timeoutRef);
-            this._pending.delete(String(envelope.cid));
+            this._pending.delete(requestId);
 
             if (decrypted.r !== undefined && decrypted.r !== 200) {
                 pending.reject(new CloudError(ERROR.CLOUD, `Device replied ${decrypted.r}`));
